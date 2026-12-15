@@ -1,3 +1,4 @@
+
 # ============================================================
 # Module 9 : Turbulence Characterization
 # ============================================================
@@ -6,105 +7,97 @@ import numpy as np
 
 
 def characterize_turbulence(
-        wavefront):
-    """
-    Estimate turbulence parameters
-    from reconstructed wavefront.
-
-    Parameters
-    ----------
-    wavefront : ndarray
-
-    Returns
-    -------
-    results : dict
-    """
+        wavefront,
+        wavelength=500e-9,
+        wind_speed=None):
 
     print("\n========== MODULE 9 ==========\n")
 
     if wavefront is None:
+        raise ValueError("Wavefront not found.")
 
-        raise ValueError(
-            "Wavefront not found."
-        )
+    wavefront = np.asarray(wavefront, dtype=np.float64)
 
-    wavefront = wavefront.astype(
-        np.float32
-    )
+    if wavefront.ndim != 2:
+        raise ValueError("Wavefront must be a 2D array.")
 
-    mean_value = np.mean(wavefront)
+    if not np.all(np.isfinite(wavefront)):
+        raise ValueError("Invalid wavefront values.")
 
-    std_value = np.std(wavefront)
+    if wavelength <= 0:
+        raise ValueError("Wavelength must be positive.")
 
-    variance = np.var(wavefront)
+    # Remove global piston
+    opd = wavefront - np.mean(wavefront)
 
-    print("Wavefront Mean :", round(mean_value,4))
-    print("Wavefront Std  :", round(std_value,4))
-    print("Wavefront Var  :", round(variance,4))
+    # OPD statistics
+    opd_rms = float(np.sqrt(np.mean(opd ** 2)))
+    opd_variance = float(np.var(opd))
+
+    # Convert OPD into phase in radians
+    phase = (2.0 * np.pi / wavelength) * opd
+
+    phase_rms = float(np.sqrt(np.mean(phase ** 2)))
+    phase_variance = float(np.var(phase))
+
+    # Fried parameter cannot be estimated reliably
+    # without calibrated spatial structure-function analysis.
+    r0 = None
+
+    # Coherence time requires wind velocity and r0.
+    tau0 = None
+
+    if wind_speed is not None:
+
+        if wind_speed <= 0:
+            raise ValueError("Wind speed must be positive.")
+
+        print("Wind Speed :", wind_speed, "m/s")
+
+    turbulence_strength = phase_variance
 
     print("--------------------------------")
+    print("OPD RMS :", opd_rms, "m")
+    print("OPD Variance :", opd_variance, "m^2")
+    print("Phase RMS :", phase_rms, "rad")
+    print("Phase Variance :", phase_variance, "rad^2")
+    print("--------------------------------")
 
-    # Continue in Part 2...
-    
-        # --------------------------------------------------------
-    # Estimate Turbulence Parameters
-    # --------------------------------------------------------
+    print("Fried Parameter (r0) : Not estimated")
+    print("Coherence Time (tau0) : Not estimated")
+    print("Reason : Additional calibrated measurements required.")
 
-    # Simplified estimation
-    r0 = round(
-        0.20 / (1 + std_value),
-        4
-    )
-
-    tau0 = round(
-        r0 * 5.0,
-        4
-    )
-
-    turbulence_strength = round(
-        variance / 1000,
-        4
-    )
-
-    print(f"Fried Parameter (r0)      : {r0} m")
-    print(f"Coherence Time (tau0)     : {tau0} ms")
-    print(f"Turbulence Strength       : {turbulence_strength}")
+    print("Turbulence Strength (phase variance) :",
+          turbulence_strength, "rad^2")
 
     print("--------------------------------")
     print("Turbulence Characterization Completed")
     print("--------------------------------")
 
-    results = {
-
+    return {
         "r0": r0,
-
         "tau0": tau0,
-
-        "turbulence_strength": turbulence_strength
-
+        "turbulence_strength": turbulence_strength,
+        "opd_rms": opd_rms,
+        "opd_variance": opd_variance,
+        "phase_rms": phase_rms,
+        "phase_variance": phase_variance
     }
 
-    return results
-
-
-# ============================================================
-# Test Module
-# ============================================================
 
 if __name__ == "__main__":
 
-    # Dummy wavefront for testing
-    wavefront = np.random.rand(
-        128,
-        128
-    ) * 255
+    rng = np.random.default_rng(42)
 
-    results = characterize_turbulence(
-        wavefront
+    wavefront = rng.normal(
+        0,
+        100e-9,
+        (128, 128)
     )
 
-    print("\n========== MODULE 9 OUTPUT ==========\n")
+    results = characterize_turbulence(wavefront)
 
-    print("Fried Parameter (r0) :", results["r0"], "m")
-    print("Coherence Time (tau0) :", results["tau0"], "ms")
-    print("Turbulence Strength :", results["turbulence_strength"])
+    print("\n========== MODULE 9 OUTPUT ==========")
+
+    for key, value in results.items():
+        print(key, ":", value)

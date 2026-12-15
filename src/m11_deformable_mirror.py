@@ -1,3 +1,4 @@
+
 # ============================================================
 # Module 11 : Deformable Mirror Correction
 # ============================================================
@@ -11,219 +12,97 @@ def apply_deformable_mirror(
         wavefront,
         actuator_map,
         output_folder="outputs"):
-    """
-    Simulate deformable mirror correction.
-
-    Parameters
-    ----------
-    wavefront : ndarray
-        Reconstructed wavefront
-
-    actuator_map : ndarray
-        Actuator command map
-
-    output_folder : str
-
-    Returns
-    -------
-    corrected_wavefront : ndarray
-
-    output_path : str
-    """
 
     print("\n========== MODULE 11 ==========\n")
 
-    # --------------------------------------------------------
-    # Input Validation
-    # --------------------------------------------------------
+    if wavefront is None or actuator_map is None:
+        raise ValueError("Wavefront or actuator map missing.")
 
-    if wavefront is None:
+    wavefront = np.asarray(wavefront, dtype=np.float64)
+    actuator_map = np.asarray(actuator_map, dtype=np.float64)
 
-        raise ValueError(
-            "Wavefront not found."
-        )
+    if wavefront.ndim != 2 or actuator_map.ndim != 2:
+        raise ValueError("Inputs must be 2D arrays.")
 
-    if actuator_map is None:
+    if not np.all(np.isfinite(wavefront)):
+        raise ValueError("Invalid wavefront values.")
 
-        raise ValueError(
-            "Actuator map not found."
-        )
+    if not np.all(np.isfinite(actuator_map)):
+        raise ValueError("Invalid actuator values.")
 
-    os.makedirs(
-        output_folder,
-        exist_ok=True
-    )
+    os.makedirs(output_folder, exist_ok=True)
 
-    rows, cols = wavefront.shape
+    # Remove global piston
+    wavefront = wavefront - np.mean(wavefront)
 
-    print(
-        "Wavefront Size :",
-        rows,
-        "x",
-        cols
-    )
-
-    print(
-        "Actuator Map Size :",
-        actuator_map.shape
-    )
-
-    print("--------------------------------")
-
-    # --------------------------------------------------------
-    # Resize Actuator Map
-    # --------------------------------------------------------
-
-    actuator_resized = cv2.resize(
-
+    # Interpolate actuator commands over wavefront grid
+    actuator_surface = cv2.resize(
         actuator_map,
-
-        (cols, rows),
-
+        (wavefront.shape[1], wavefront.shape[0]),
         interpolation=cv2.INTER_CUBIC
-
     )
 
-    print("Actuator Map Resized")
+    # Simplified ideal correction:
+    # Assumes actuator surface directly matches OPD.
+    corrected_wavefront = wavefront - actuator_surface
 
-    # --------------------------------------------------------
-    # Convert to Float
-    # --------------------------------------------------------
-
-    wavefront = wavefront.astype(
-        np.float32
+    # Remove residual piston for fair RMS comparison
+    corrected_zero_mean = (
+        corrected_wavefront - np.mean(corrected_wavefront)
     )
 
-    actuator_resized = actuator_resized.astype(
-        np.float32
+    before_rms = float(np.sqrt(np.mean(wavefront ** 2)))
+    after_rms = float(np.sqrt(np.mean(corrected_zero_mean ** 2)))
+
+    improvement = (
+        (before_rms - after_rms) / before_rms * 100
+        if before_rms > 0 else 0.0
     )
 
-    print("Data Converted to Float")
-
-    print("--------------------------------")
-
-    # Continue in Part 2...
-    
-        # --------------------------------------------------------
-    # Apply Deformable Mirror Correction
-    # --------------------------------------------------------
-
-    corrected_wavefront = wavefront - actuator_resized
-
-    print("Wavefront Correction Applied")
-
-    # --------------------------------------------------------
-    # Normalize Corrected Wavefront
-    # --------------------------------------------------------
-
-    corrected_normalized = cv2.normalize(
-
-        corrected_wavefront,
-
+    # Visualization only
+    normalized = cv2.normalize(
+        corrected_zero_mean.astype(np.float32),
         None,
-
         0,
-
         255,
-
         cv2.NORM_MINMAX
-
-    )
-
-    corrected_normalized = corrected_normalized.astype(
-        np.uint8
-    )
-
-    print("Normalization Completed")
-
-    # --------------------------------------------------------
-    # Apply Color Map
-    # --------------------------------------------------------
+    ).astype(np.uint8)
 
     corrected_image = cv2.applyColorMap(
-
-        corrected_normalized,
-
+        normalized,
         cv2.COLORMAP_JET
-
     )
-
-    print("Color Map Applied")
-
-    # --------------------------------------------------------
-    # Save Output Image
-    # --------------------------------------------------------
 
     output_path = os.path.join(
-
         output_folder,
-
         "corrected_wavefront.png"
-
     )
 
-    cv2.imwrite(
+    if not cv2.imwrite(output_path, corrected_image):
+        raise IOError("Unable to save corrected wavefront.")
 
-        output_path,
+    print("Wavefront Size :", wavefront.shape)
+    print("Actuator Grid :", actuator_map.shape)
+    print("Before Correction RMS :", before_rms, "m")
+    print("After Correction RMS  :", after_rms, "m")
+    print("RMS Improvement :", improvement, "%")
+    print("Corrected Image :", output_path)
 
-        corrected_image
+    return corrected_zero_mean, output_path
 
-    )
-
-    print("--------------------------------")
-    print("Corrected Wavefront Saved")
-    print(output_path)
-    print("--------------------------------")
-
-    # --------------------------------------------------------
-    # Return Results
-    # --------------------------------------------------------
-
-    return corrected_wavefront, output_path
-
-
-# ============================================================
-# Test Module
-# ============================================================
 
 if __name__ == "__main__":
 
-    # Dummy Wavefront
-
-    wavefront = np.random.rand(
-
-        128,
-
-        128
-
-    ) * 255
-
-    # Dummy Actuator Map
-
-    actuator_map = np.random.rand(
-
-        10,
-
-        10
-
-    ) * 255
-
-    corrected_wavefront, output = apply_deformable_mirror(
-
-        wavefront,
-
-        actuator_map
-
+    test_wavefront = np.random.default_rng(42).normal(
+        0, 1e-7, (128, 128)
     )
 
-    print("\n========== MODULE 11 OUTPUT ==========\n")
+    test_actuator_map = np.zeros((10, 10))
 
-    print("Corrected Wavefront Shape :")
+    corrected, output = apply_deformable_mirror(
+        test_wavefront,
+        test_actuator_map
+    )
 
-    print(corrected_wavefront.shape)
-
-    print("\nSaved Image :")
-
-    print(output)
-    
-    
+    print("Test Completed :", corrected.shape)
+    print("Saved :", output)

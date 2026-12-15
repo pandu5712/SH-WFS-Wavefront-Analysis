@@ -3,7 +3,6 @@ from pathlib import Path
 import base64
 
 import streamlit as st
-import pandas as pd
 from PIL import Image
 
 from main import run_pipeline
@@ -226,12 +225,12 @@ if results:
         st.markdown('<div class="subcard"><h4>2 · Spot Shift (Δx, Δy)</h4></div>', unsafe_allow_html=True)
         st.metric("Total spot shifts", len(results["spot_shifts"]))
         with st.expander("View spot shifts"):
-            st.dataframe(pd.DataFrame(results["spot_shifts"]), use_container_width=True, hide_index=True)
+            st.dataframe(results["spot_shifts"], use_container_width=True, hide_index=True)
     with c3:
         st.markdown('<div class="subcard"><h4>3 · Wavefront Slopes (Sx, Sy)</h4></div>', unsafe_allow_html=True)
         st.metric("Total slopes", len(results["slopes"]))
         with st.expander("View slopes"):
-            st.dataframe(pd.DataFrame(results["slopes"]), use_container_width=True, hide_index=True)
+            st.dataframe(results["slopes"], use_container_width=True, hide_index=True)
     with c4:
         st.markdown('<div class="subcard"><h4>4 · Wavefront Reconstruction W(x,y)</h4></div>', unsafe_allow_html=True)
         image_if_exists(results.get("phase_map"), "Reconstructed wavefront")
@@ -240,22 +239,20 @@ if results:
     c5, c6, c7, c8 = st.columns(4, gap="small")
     with c5:
         st.markdown('<div class="subcard"><h4>5 · Zernike Coefficients</h4></div>', unsafe_allow_html=True)
-        zernike_df = pd.DataFrame(
-            [{"Mode": key, "Coefficient": float(value)} for key, value in results["zernike"].items()]
-        )
-        st.dataframe(zernike_df, use_container_width=True, hide_index=True)
+        zernike_rows = [{"Mode": key, "Coefficient": float(value)} for key, value in results["zernike"].items()]
+        st.dataframe(zernike_rows, use_container_width=True, hide_index=True)
     with c6:
         st.markdown('<div class="subcard"><h4>6 · Turbulence Parameters</h4></div>', unsafe_allow_html=True)
-        st.metric("Fried parameter (r₀)", f"{results['r0']}")
-        st.metric("Coherence time (τ₀)", f"{results['tau0']}")
-        st.metric("Turbulence strength", f"{results['turbulence_strength']}")
-        st.caption("Simplified estimates; physical validation requires calibrated sensor data.")
+        st.metric("Fried parameter (r₀)", "Not estimated" if results["r0"] is None else f"{results['r0']}")
+        st.metric("Coherence time (τ₀)", "Not estimated" if results["tau0"] is None else f"{results['tau0']}")
+        st.metric("Phase variance", f"{results['phase_variance']:.4g} rad²")
+        st.caption(f"OPD RMS: {results['opd_rms']:.4g} m · Phase RMS: {results['phase_rms']:.4g} rad. r₀ and τ₀ require additional calibrated spatial/temporal data.")
     with c7:
         st.markdown('<div class="subcard"><h4>7 · Actuator Map (DM Commands)</h4></div>', unsafe_allow_html=True)
         image_if_exists(results.get("actuator_map"), "Actuator command map")
     with c8:
         st.markdown('<div class="subcard"><h4>8 · Corrected Wavefront</h4></div>', unsafe_allow_html=True)
-        image_if_exists(results.get("corrected_wavefront"), "Corrected wavefront simulation")
+        image_if_exists(results.get("corrected_wavefront_image"), "Corrected wavefront simulation")
 
     st.markdown('<div class="panel-title">✅ &nbsp; Processing Summary</div>', unsafe_allow_html=True)
     st.success("SH-WFS processing pipeline executed successfully.")

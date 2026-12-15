@@ -10,6 +10,10 @@ from src.m8_zernike_coefficients import compute_zernike_coefficients
 from src.m9_turbulence_characterization import characterize_turbulence
 from src.m10_actuator_map import generate_actuator_map
 from src.m11_deformable_mirror import apply_deformable_mirror
+from src.sensor_config import (
+    DETECTOR_PIXEL_PITCH, LENSLET_FOCAL_LENGTH,
+    LENSLET_PITCH, LENSLET_ROWS, LENSLET_COLS
+)
 
 
 # ============================================================
@@ -60,6 +64,9 @@ def run_pipeline(reference_image,
 
     print("Total Spot Shifts :", len(spot_shifts))
 
+    
+    
+    
     # =======================================================
     # MODULE 6
     # =======================================================
@@ -67,38 +74,42 @@ def run_pipeline(reference_image,
     print("\nRunning Module 6...")
 
     slopes = calculate_slopes(
-
         spot_shifts,
-
-        focal_length=20.0
-
+        pixel_pitch=DETECTOR_PIXEL_PITCH,
+        focal_length=LENSLET_FOCAL_LENGTH
     )
 
     print("Module 6 Completed")
-
     print("Total Slopes :", len(slopes))
 
+    
+    
+    
     # =======================================================
     # MODULE 7
     # =======================================================
 
     print("\nRunning Module 7...")
 
-    wavefront, phase_map = reconstruct_wavefront(
-
+    wavefront_grid, wavefront, phase_map = reconstruct_wavefront(
         slopes,
-
-        grid_size=128
-
+        grid_rows=LENSLET_ROWS,
+        grid_cols=LENSLET_COLS,
+        grid_size=128,
+        output_folder="outputs",
+        pitch_x=LENSLET_PITCH,
+        pitch_y=LENSLET_PITCH
     )
 
     print("Module 7 Completed")
-
+    print("Wavefront Grid Shape :", wavefront_grid.shape)
+    print("Wavefront Shape :", wavefront.shape)
     print("Phase Map Saved :", phase_map)
 
-    # Continue in Part 2...
+
     
-        # =======================================================
+    
+    # =======================================================
     # MODULE 8
     # =======================================================
 
@@ -127,6 +138,8 @@ def run_pipeline(reference_image,
     print("Fried Parameter (r0) :", turbulence["r0"])
 
     print("Coherence Time (tau0) :", turbulence["tau0"])
+    print("OPD RMS (m) :", turbulence["opd_rms"])
+    print("Phase RMS (rad) :", turbulence["phase_rms"])
 
     # =======================================================
     # MODULE 10
@@ -188,12 +201,16 @@ def run_pipeline(reference_image,
 
         "tau0": turbulence["tau0"],
 
-        "turbulence_strength":
-            turbulence["turbulence_strength"],
+        "turbulence_strength": turbulence["turbulence_strength"],
+
+        "opd_rms": turbulence["opd_rms"],
+        "opd_variance": turbulence["opd_variance"],
+        "phase_rms": turbulence["phase_rms"],
+        "phase_variance": turbulence["phase_variance"],
 
         "actuator_map": actuator_image,
-
-        "corrected_wavefront": corrected_image
+        "corrected_wavefront": corrected_wavefront,
+        "corrected_wavefront_image": corrected_image
 
     }
 
@@ -249,8 +266,12 @@ if __name__ == "__main__":
     print("Phase Map :",
           results["phase_map"])
 
-    print("Actuator Map :",
-          results["actuator_map"])
+    print("Actuator Map :", results["actuator_map"])
+    print("Corrected Wavefront Image :", results["corrected_wavefront_image"])
 
-    print("Corrected Wavefront :",
-          results["corrected_wavefront"])
+    corrected = results["corrected_wavefront"]
+
+    print("Corrected Wavefront Shape :", corrected.shape)
+    print("Corrected Wavefront Min :", f"{corrected.min():.4e} m")
+    print("Corrected Wavefront Max :", f"{corrected.max():.4e} m")
+    print("Corrected Wavefront RMS :", f"{(corrected**2).mean()**0.5:.4e} m")

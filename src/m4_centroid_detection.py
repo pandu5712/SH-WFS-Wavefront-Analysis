@@ -158,18 +158,38 @@ def detect_centroids(
         if area < min_area or area > max_area:
             continue
 
-        # Calculate image moments
-        M = cv2.moments(contour)
+                # Calculate intensity-weighted centroid
+        x, y, w, h = cv2.boundingRect(contour)
 
-        # Skip invalid contours
-        if M["m00"] == 0:
+        roi = gray[y:y+h, x:x+w]
+
+        mask = np.zeros(roi.shape, dtype=np.uint8)
+
+        shifted_contour = contour - np.array([[[x, y]]])
+
+        cv2.drawContours(
+            mask,
+            [shifted_contour],
+            -1,
+            255,
+            -1
+        )
+
+        weights = roi.astype(np.float64) * (mask > 0)
+
+        total = np.sum(weights)
+
+        if total <= 0:
             continue
 
-        # Calculate centroid
-        cx = int(M["m10"] / M["m00"])
-        cy = int(M["m01"] / M["m00"])
+        yy, xx = np.indices(weights.shape)
 
-        # Store centroid
+        cx = np.sum(xx * weights) / total + x
+        cy = np.sum(yy * weights) / total + y
+
+        cx = float(cx)
+        cy = float(cy)
+
         centroids.append((cx, cy))
 
         # Draw contour
@@ -182,19 +202,20 @@ def detect_centroids(
         )
 
         # Draw centroid
+        # Draw centroid
         cv2.circle(
-            output,
-            (cx, cy),
-            4,
-            (0, 0, 255),
-            -1
-        )
+    output,
+    (int(round(cx)), int(round(cy))),
+    4,
+    (0, 0, 255),
+    -1
+)
 
         # Draw centroid coordinates
         cv2.putText(
             output,
             f"({cx},{cy})",
-            (cx + 6, cy - 6),
+            (int(round(cx)) + 6, int(round(cy)) - 6),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.35,
             (0, 255, 255),
@@ -205,7 +226,7 @@ def detect_centroids(
         cv2.putText(
             output,
             str(spot_number),
-            (cx - 8, cy - 10),
+            (int(round(cx)) - 8, int(round(cy)) - 10),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.45,
             (0, 255, 0),
@@ -229,10 +250,24 @@ def detect_centroids(
     # Top-to-Bottom, Left-to-Right
     # ----------------------------------------------------
 
+        # ----------------------------------------------------
+    # Sort Centroids: Top-to-Bottom, Left-to-Right
+    # ----------------------------------------------------
+
     centroids = sorted(
         centroids,
         key=lambda p: (p[1], p[0])
     )
+
+    # Group into rows and sort each row left-to-right
+    row_sorted = []
+
+    for i in range(0, len(centroids), 10):
+        row = centroids[i:i + 10]
+        row.sort(key=lambda p: p[0])
+        row_sorted.extend(row)
+
+    centroids = row_sorted
 
     # ----------------------------------------------------
     # Save Output Image
@@ -242,7 +277,7 @@ def detect_centroids(
         output_folder,
         "centroid_detection.png"
     )
-
+    
     cv2.imwrite(
         output_path,
         output
@@ -267,22 +302,28 @@ def detect_centroids(
 
 if __name__ == "__main__":
 
-    image_path = "data/spot_images/spot_001.bmp.png"
+    reference_path = "data/spot_images/sample_reference.png"
+    current_path = "data/spot_images/sample_current.png"
 
-    centroids, output = detect_centroids(image_path)
+    reference_centroids, _ = detect_centroids(
+        reference_path,
+        output_folder="outputs/reference"
+    )
 
-    print("\n========== MODULE 4 OUTPUT ==========")
+    current_centroids, _ = detect_centroids(
+        current_path,
+        output_folder="outputs/current"
+    )
 
-    print("Total Spots :", len(centroids))
+    from m5_spot_shift import calculate_shift
 
-    for i, (x, y) in enumerate(centroids):
+    shifts = calculate_shift(
+        reference_centroids,
+        current_centroids,
+        max_shift=20
+    )
 
-        print(
-            f"Spot {i+1:03d} : "
-            f"X = {x}   "
-            f"Y = {y}"
-        )
-
-    print("\nSaved Image :")
-
-    print(output)
+    print("\nFINAL MODULE 4 + MODULE 5 RESULTS")
+    print("Reference:", len(reference_centroids))
+    print("Current:", len(current_centroids))
+    print("Matched shifts:", len(shifts))

@@ -1,96 +1,57 @@
+
 # ============================================================
 # Module 6 : Wavefront Slope Calculation
 # ============================================================
 
-import numpy as np
-
-
 def calculate_slopes(
         spot_shifts,
-        focal_length=20.0):
-    """
-    Calculate wavefront slopes
-    from spot shifts.
-
-    Parameters
-    ----------
-    spot_shifts : list
-
-    [
-        {
-            "spot":1,
-            "dx":2,
-            "dy":1
-        }
-    ]
-
-    focal_length : float
-
-    Returns
-    -------
-    slopes
-
-    [
-        {
-            "spot":1,
-            "sx":0.10,
-            "sy":0.05
-        }
-    ]
-    """
+        pixel_pitch=5e-6,
+        focal_length=10e-3):
 
     print("\n========== MODULE 6 ==========\n")
 
-    if len(spot_shifts) == 0:
+    if not spot_shifts:
+        raise ValueError("No spot shifts received.")
 
-        raise ValueError(
-            "No spot shifts received."
-        )
+    if pixel_pitch <= 0 or focal_length <= 0:
+        raise ValueError("Invalid optical parameters.")
 
     slopes = []
 
-    print(
-        "Total Spot Shifts :",
-        len(spot_shifts)
-    )
-
+    print("Total Spot Shifts :", len(spot_shifts))
     print("--------------------------------")
-
-    # Continue in Part 2...
-    
-        # --------------------------------------------------------
-    # Calculate Slopes for Every Spot
-    # --------------------------------------------------------
 
     for shift in spot_shifts:
 
-        # Read spot information
         spot = shift["spot"]
+        row = shift["row"]
+        col = shift["col"]
+
         dx = shift["dx"]
         dy = shift["dy"]
 
-        # Calculate slopes
-        sx = dx / focal_length
-        sy = dy / focal_length
+        # Pixel displacement to physical displacement
+        displacement_x = dx * pixel_pitch
+        displacement_y = dy * pixel_pitch
 
-        # Store slope information
+        # Calculate angular slopes
+        sx = displacement_x / focal_length
+        sy = displacement_y / focal_length
+
         slopes.append({
-
             "spot": spot,
-
+            "row": row,
+            "col": col,
             "sx": sx,
-
             "sy": sy
-
         })
 
-        # Display result
         print(
             f"Spot {spot:03d}"
-            f" | dx={dx:6.2f}"
-            f" | dy={dy:6.2f}"
-            f" | sx={sx:8.4f}"
-            f" | sy={sy:8.4f}"
+            f" | Row={row}"
+            f" | Col={col}"
+            f" | sx={sx:.8e}"
+            f" | sy={sy:.8e}"
         )
 
     print("--------------------------------")
@@ -98,54 +59,41 @@ def calculate_slopes(
     print("Total Slopes :", len(slopes))
     print("--------------------------------")
 
-    # Return all slopes
     return slopes
 
 
 # ============================================================
-# Test Module
+# TEST MODULE
 # ============================================================
 
 if __name__ == "__main__":
 
-    # Example spot shifts
     spot_shifts = [
-
         {
             "spot": 1,
-            "reference": (20, 20),
-            "current": (22, 21),
+            "row": 0,
+            "col": 0,
             "dx": 2,
-            "dy": 1,
-            "distance": 2.236
+            "dy": 1
         },
-
         {
             "spot": 2,
-            "reference": (45, 20),
-            "current": (47, 20),
+            "row": 0,
+            "col": 1,
             "dx": 2,
-            "dy": 0,
-            "distance": 2.000
+            "dy": 0
         },
-
         {
             "spot": 3,
-            "reference": (70, 20),
-            "current": (69, 19),
+            "row": 0,
+            "col": 2,
             "dx": -1,
-            "dy": -1,
-            "distance": 1.414
+            "dy": -1
         }
-
     ]
 
-    slopes = calculate_slopes(
-        spot_shifts,
-        focal_length=20.0
-    )
+    slopes = calculate_slopes(spot_shifts)
 
-    print("\nReturned Slopes\n")
-
+    print("\nReturned Slopes:")
     for slope in slopes:
         print(slope)

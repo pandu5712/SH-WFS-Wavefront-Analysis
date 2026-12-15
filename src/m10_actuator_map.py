@@ -1,3 +1,4 @@
+
 # ============================================================
 # Module 10 : Actuator Map Generation
 # ============================================================
@@ -11,157 +12,83 @@ def generate_actuator_map(
         wavefront,
         num_actuators=10,
         output_folder="outputs"):
-    """
-    Generate actuator command map.
-
-    Parameters
-    ----------
-    wavefront : ndarray
-
-    num_actuators : int
-
-    output_folder : str
-
-    Returns
-    -------
-    actuator_map
-
-    output_path
-    """
 
     print("\n========== MODULE 10 ==========\n")
 
     if wavefront is None:
+        raise ValueError("Wavefront not found.")
 
-        raise ValueError(
-            "Wavefront not found."
-        )
+    wavefront = np.asarray(wavefront, dtype=np.float64)
 
-    os.makedirs(
-        output_folder,
-        exist_ok=True
-    )
+    if wavefront.ndim != 2 or not np.all(np.isfinite(wavefront)):
+        raise ValueError("Invalid wavefront data.")
+
+    if num_actuators <= 0:
+        raise ValueError("Invalid actuator count.")
 
     rows, cols = wavefront.shape
 
-    print("Wavefront Size :", rows, "x", cols)
+    if num_actuators > min(rows, cols):
+        raise ValueError("Too many actuators for wavefront size.")
 
+    # Remove global piston
+    wavefront_zero_mean = wavefront - np.mean(wavefront)
+
+    # Generate actuator commands in OPD units
     actuator_map = np.zeros(
-
-        (num_actuators,
-         num_actuators),
-
-        dtype=np.float32
-
+        (num_actuators, num_actuators),
+        dtype=np.float64
     )
 
-    row_step = rows // num_actuators
+    row_edges = np.linspace(
+        0, rows, num_actuators + 1, dtype=int
+    )
 
-    col_step = cols // num_actuators
-
-    print("Actuator Grid :", actuator_map.shape)
-
-    print("--------------------------------")
-
-    # Continue in Part 2...
-    
-        # --------------------------------------------------------
-    # Fill Actuator Grid
-    # --------------------------------------------------------
+    col_edges = np.linspace(
+        0, cols, num_actuators + 1, dtype=int
+    )
 
     for i in range(num_actuators):
-
         for j in range(num_actuators):
 
-            r_start = i * row_step
-            r_end = min((i + 1) * row_step, rows)
-
-            c_start = j * col_step
-            c_end = min((j + 1) * col_step, cols)
-
-            block = wavefront[
-                r_start:r_end,
-                c_start:c_end
+            block = wavefront_zero_mean[
+                row_edges[i]:row_edges[i + 1],
+                col_edges[j]:col_edges[j + 1]
             ]
 
-            if block.size > 0:
+            actuator_map[i, j] = np.mean(block)
 
-                actuator_map[i, j] = np.mean(block)
+    print("Wavefront Size :", wavefront.shape)
+    print("Actuator Grid :", actuator_map.shape)
+    print("Actuator Units : OPD metres")
+    print("Piston Removed : Yes")
 
-    print("Actuator Map Generated")
-
-    # --------------------------------------------------------
-    # Normalize
-    # --------------------------------------------------------
-
+    # Visualization only
     actuator_normalized = cv2.normalize(
         actuator_map,
         None,
         0,
         255,
         cv2.NORM_MINMAX
-    )
-
-    actuator_normalized = actuator_normalized.astype(
-        np.uint8
-    )
-
-    print("Normalization Completed")
-
-    # --------------------------------------------------------
-    # Apply Color Map
-    # --------------------------------------------------------
+    ).astype(np.uint8)
 
     actuator_image = cv2.applyColorMap(
         actuator_normalized,
         cv2.COLORMAP_JET
     )
 
-    # --------------------------------------------------------
-    # Save Image
-    # --------------------------------------------------------
+    os.makedirs(output_folder, exist_ok=True)
 
     output_path = os.path.join(
         output_folder,
         "actuator_map.png"
     )
 
-    cv2.imwrite(
-        output_path,
-        actuator_image
-    )
+    if not cv2.imwrite(output_path, actuator_image):
+        raise IOError("Unable to save actuator map.")
 
-    print("--------------------------------")
-    print("Actuator Map Saved")
-    print(output_path)
-    print("--------------------------------")
-
-    # --------------------------------------------------------
-    # Return
-    # --------------------------------------------------------
+    print("Actuator Map Generated")
+    print("Command RMS :", float(np.sqrt(np.mean(actuator_map ** 2))), "m")
+    print("Saved Image :", output_path)
 
     return actuator_map, output_path
-
-
-# ============================================================
-# Test Module
-# ============================================================
-
-if __name__ == "__main__":
-
-    # Dummy Wavefront
-    wavefront = np.random.rand(
-        128,
-        128
-    ) * 255
-
-    actuator_map, output = generate_actuator_map(
-        wavefront,
-        num_actuators=10
-    )
-
-    print("\n========== MODULE 10 OUTPUT ==========\n")
-
-    print("Actuator Map Shape :", actuator_map.shape)
-
-    print("Saved Image :", output)
