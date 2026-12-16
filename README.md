@@ -113,3 +113,21 @@ These tests demonstrate software execution using synthetic images. They do not e
 ## Application Domains
 
 Adaptive Optics, Wavefront Sensing, Optical Engineering, Image Processing, Computer Vision, and Scientific Computing.
+
+## Project Screenshots
+
+### SH-WFS Input and Processing
+![Before Processing](assets/project_screenshots/before_processing.png)
+
+![Processing Interface](assets/project_screenshots/before_process_button.png)
+
+### Spot Centroid Detection
+![Centroid Detection](assets/project_screenshots/centroid_detection.png)
+
+### Wavefront Reconstruction
+![Phase Map](assets/project_screenshots/phase_map.png)
+
+### Dashboard Results
+![Results Part 1](assets/project_screenshots/results_part1.png)
+
+![Results Part 2](assets/project_screenshots/results_part2.png)
